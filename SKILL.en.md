@@ -16,7 +16,7 @@ Turn raw product materials into a visual plan a designer or image model can exec
 
 The skill does not cover pure short-video/live-selling scripts, advertising or store-operations optimization, or final lawyer-level legal conclusions (risk screening is supported), and does not automatically publish listings.
 
-### V4.0 production
+### V4.0.1 production
 
 Read `references/production.md` before making, revising or evaluating actual images. This production route takes priority over the plan-only checkpoints below. Preserve the scope of copy-only tasks.
 
@@ -349,4 +349,4 @@ Before writing or revising main-image/PDP copy for mainland China on Taobao/Tmal
 
 ---
 
-*E-commerce Visual Copywriting v4.0 · Canonical runtime entrypoint: SKILL.md*
+*E-commerce Visual Copywriting v4.0.1 · Canonical runtime entrypoint: SKILL.md*

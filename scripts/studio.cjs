@@ -131,35 +131,52 @@ async function compose(m,p,root) {
   return {scene,product,buf,edit,textSVG,trim,roi:painted?[x0,y0,x1+1,y1+1]:null}
 }
 
+// Half-open bounds in exported PNG coordinates, including for individual regions.
+function includePixel(box,x,y) {
+  if(!box)return [x,y,x+1,y+1]
+  box[0]=Math.min(box[0],x)
+  box[1]=Math.min(box[1],y)
+  box[2]=Math.max(box[2],x+1)
+  box[3]=Math.max(box[3],y+1)
+  return box
+}
 function compare(expected,actual,p) {
   const {scene,product}=expected, [x,y]=p.place
   requireThat(actual.width===scene.width && actual.height===scene.height,'canvas mismatch')
   const ref=scene.data, out=actual.data
   function differs(i){return ref.readUInt32LE(i)!==out.readUInt32LE(i)}
-  let changed=0
-  for(let i=0;i<ref.length;i+=4)if(differs(i))changed++
+  let changed=0,diffBounds=null
+  for(let i=0;i<ref.length;i+=4){
+    if(!differs(i))continue
+    const pixel=i/4
+    diffBounds=includePixel(diffBounds,pixel%scene.width,Math.floor(pixel/scene.width))
+    changed++
+  }
   const named={}
   const [w,h]=[product.width,product.height]
   for(const [key,box] of Object.entries({...p.regions,subject:[0,0,w,h]})){
     const [left,top,r,b]=box
     requireThat(id(key)&&validInts(box,4)&&left>=0&&top>=0&&r<=w&&b<=h&&r>left&&b>top,'invalid protected region '+key)
-    let pixels=0,opaque=0,delta=0,deltaOpaque=0
+    let pixels=0,opaque=0,delta=0,deltaOpaque=0,regionBounds=null
     const opaqueBytes=Buffer.alloc((b-top)*(r-left)*4)
     for(let v=top;v<b;v++)for(let u=left;u<r;u++){
       const alpha=product.data[4*(v*w+u)+3]
       if(!alpha||u+x<0||v+y<0||u+x>=scene.width||v+y>=scene.height)continue
       const i=((v+y)*scene.width+u+x)*4
       pixels++
-      if(differs(i))delta++
+      if(differs(i)){
+        regionBounds=includePixel(regionBounds,u+x,v+y)
+        delta++
+      }
       if(alpha===255){
         if(product.data.readUInt32LE(4*(v*w+u))!==out.readUInt32LE(i))deltaOpaque++
         opaqueBytes.writeUInt32LE(out.readUInt32LE(i),opaque++*4)
       }
     }
     requireThat(pixels>0,'empty protected region '+key)
-    named[key]={pixels,opaque,delta,deltaOpaque,opaqueHash:hash(opaqueBytes.subarray(0,opaque*4))}
+    named[key]={pixels,opaque,delta,deltaOpaque,diffBounds:regionBounds,opaqueHash:hash(opaqueBytes.subarray(0,opaque*4))}
   }
-  return {changed,named}
+  return {changed,diffBounds,named}
 }
 const draft=p=>'04-Design/'+p.id
 async function build(file,dir){
